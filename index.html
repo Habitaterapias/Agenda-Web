@@ -184,7 +184,7 @@ const WA='59894757659';
 const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const S={busy:null,svc:null,day:null,time:null,month:new Date(today0().getFullYear(),today0().getMonth(),1),
   form:{name:'',phone:'',kind:'suelta',note:'',weeks:'',first:'',health:''},sent:false,
-  cancel:{name:'',d:'',t:'10:00'},cancelOpen:false};
+  cancel:{name:'',d:'',t:'10:00',mode:'cancel',nd:'',nt:'10:00'},cancelOpen:false};
 function rule(d){const w=d.getDay();if(w===0||w===6)return null;return{first:8*60,close:19*60}}
 let HOR={taken:[],blocks:[],updated:null};
 const toMin=t=>{const x=t.split(':');return +x[0]*60+ +x[1]};
@@ -272,26 +272,30 @@ function stepDatos(){
   '<p class="small" style="margin:0;text-align:center">Se abre WhatsApp con el pedido ya escrito.</p></section>';
 }
 function cancelState(){
-  const c=S.cancel;let msg='',ok=false;
+  const c=S.cancel,chg=c.mode==='change';let msg='',ok=false;
   if(c.d&&c.t){
     const p=c.d.split('-').map(Number),h=c.t.split(':').map(Number);
     const hrs=(new Date(p[0],p[1]-1,p[2],h[0],h[1])-new Date())/36e5;
+    const v=chg?'cambiás':'cancelás';
     if(hrs<=0)msg='Ese turno ya pasó.';
-    else if(hrs>=24){msg='Cancelás con más de 24 horas de anticipación: sin costo.';ok=true}
+    else if(hrs>=24){msg='Si '+v+' con más de 24 horas de anticipación, es sin costo.';ok=true}
     else{msg='Faltan menos de 24 horas: según la política, se cobra la sesión.';ok=true}
   }
-  ok=ok&&c.name.trim().split(/\s+/).length>=2;
-  const text='Hola! Quiero cancelar mi turno de Hábita del '+(c.d?fmtDay(c.d):'')+' a las '+c.t+'. Soy '+c.name.trim()+'.';
+  ok=ok&&c.name.trim().split(/\s+/).length>=2&&(!chg||!!c.nd);
+  const text=chg?'Hola! Quiero cambiar mi turno de Hábita del '+(c.d?fmtDay(c.d):'')+' a las '+c.t+'. Me gustaría pasarlo al '+(c.nd?fmtDay(c.nd):'')+' a las '+c.nt+' (si no se puede, avisame qué otros horarios hay). Soy '+c.name.trim()+'.':'Hola! Quiero cancelar mi turno de Hábita del '+(c.d?fmtDay(c.d):'')+' a las '+c.t+'. Soy '+c.name.trim()+'.';
   return{msg,ok,href:ok?wa(WA,text):'#'};
 }
 function cancelBox(){
-  const c=S.cancel,st=cancelState();
-  return '<details class="cancel" id="cdet"'+(S.cancelOpen?' open':'')+'><summary>¿Necesitás cancelar un turno?</summary><div class="in">'+
+  const c=S.cancel,st=cancelState(),chg=c.mode==='change';
+  return '<details class="cancel" id="cdet"'+(S.cancelOpen?' open':'')+'><summary>¿Necesitás cancelar o cambiar un turno?</summary><div class="in">'+
+  '<div class="seg"><button class="opt" type="button" data-a="cmode" data-v="cancel" aria-pressed="'+(!chg)+'">Cancelar</button><button class="opt" type="button" data-a="cmode" data-v="change" aria-pressed="'+chg+'">Cambiar horario</button></div>'+
   '<label class="field">Nombre y apellido<input id="c-name" data-g="c" data-k="name" autocomplete="name" value="'+esc(c.name)+'"></label>'+
-  '<div class="formgrid"><label class="field">Día del turno<input id="c-d" data-g="c" data-k="d" type="date" min="'+ymd(new Date())+'" value="'+esc(c.d)+'"></label>'+
-  '<label class="field">Hora<select id="c-t" data-g="c" data-k="t">'+TIMES_X.map(h=>'<option'+(h===c.t?' selected':'')+'>'+h+'</option>').join('')+'</select></label></div>'+
+  '<div class="formgrid"><label class="field">Día de tu turno<input id="c-d" data-g="c" data-k="d" type="date" min="'+ymd(new Date())+'" value="'+esc(c.d)+'"></label>'+
+  '<label class="field">Hora de tu turno<select id="c-t" data-g="c" data-k="t">'+TIMES_X.map(h=>'<option'+(h===c.t?' selected':'')+'>'+h+'</option>').join('')+'</select></label></div>'+
+  (chg?'<div class="formgrid"><label class="field">Nuevo día<input id="c-nd" data-g="c" data-k="nd" type="date" min="'+ymd(new Date())+'" value="'+esc(c.nd)+'"></label>'+
+  '<label class="field">Nueva hora<select id="c-nt" data-g="c" data-k="nt">'+TIMES_X.map(h=>'<option'+(h===c.nt?' selected':'')+'>'+h+'</option>').join('')+'</select></label></div>':'')+
   '<p class="note" id="cmsg"'+(st.msg?'':' hidden')+'>'+esc(st.msg)+'</p>'+
-  '<a class="btn ghost" id="ccta" href="'+esc(st.href)+'" target="_blank" rel="noopener" aria-disabled="'+(st.ok?'false':'true')+'">Avisar por WhatsApp</a></div></details>';
+  '<a class="btn ghost" id="ccta" href="'+esc(st.href)+'" target="_blank" rel="noopener" aria-disabled="'+(st.ok?'false':'true')+'">'+(chg?'Pedir el cambio por WhatsApp':'Avisar por WhatsApp')+'</a></div></details>';
 }
 function view(){
   return '<div class="wrap"><header class="brand">'+lotus()+'<h1>Hábita</h1><div class="tag">Cuerpo, energía y alma</div></header>'+
@@ -337,6 +341,7 @@ app.addEventListener('click',e=>{
   else if(a==='busy'){S.busy=S.busy===v?null:v;S.time=null;S.sent=false;render(true)}
   else if(a==='time'){S.time=v;S.busy=null;S.sent=false;render(true);const s3=$('#s3');if(s3&&s3.scrollIntoView)s3.scrollIntoView({behavior:'smooth',block:'start'})}
   else if(a==='kind'){S.form.kind=v;render(true)}
+  else if(a==='cmode'){S.cancel.mode=v;S.cancelOpen=true;render(true)}
   else if(a==='first'){S.form.first=v;render(true)}
   else if(a==='sent'){if(b.getAttribute('aria-disabled')==='true'){e.preventDefault();return}setTimeout(()=>{S.sent=true;render(true)},400)}
   else if(a==='reset'){S.svc=null;S.day=null;S.time=null;S.sent=false;S.form.note='';S.form.health='';S.form.weeks='';render();window.scrollTo(0,0)}
