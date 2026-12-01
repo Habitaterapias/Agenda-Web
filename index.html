@@ -75,7 +75,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;text-wrap:balance}
 .field{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted);min-width:0}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;min-height:46px;width:100%;min-width:0}
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--terra)}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg.three{grid-template-columns:1fr}
 .btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:999px;border:0;background:var(--terra);color:var(--terra-ink);font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;text-align:center}
 .btn[aria-disabled="true"],.btn:disabled{opacity:.4;pointer-events:none}
 .btn.ghost{background:transparent;color:var(--terra-text);border:1px solid var(--terra)}
@@ -183,7 +183,7 @@ const lotus=()=>'<svg viewBox="350 170 480 365" role="img" aria-label="Flor de l
 const WA='59894757659';
 const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const S={busy:null,svc:null,day:null,time:null,month:new Date(today0().getFullYear(),today0().getMonth(),1),
-  form:{name:'',phone:'',kind:'suelta',note:'',weeks:'',first:'',health:''},sent:false,
+  form:{pack:'',name:'',phone:'',kind:'suelta',note:'',weeks:'',first:'',health:''},sent:false,
   cancel:{name:'',d:'',t:'10:00',mode:'cancel',nd:'',nt:'10:00'},cancelOpen:false};
 function rule(d){const w=d.getDay();if(w===0||w===6)return null;return{first:8*60,close:19*60}}
 let HOR={taken:[],blocks:[],updated:null};
@@ -240,7 +240,7 @@ function stepDia(){
 function reqMsg(){
   const f=S.form;
   return ['Hola! Quiero pedir un turno en Hábita.','Sesión: '+svcName(S.svc),'Día y hora que me gustaría: '+fmtDay(S.day)+', '+S.time+' ('+durTxt(curDur())+')','Nombre y apellido: '+f.name.trim(),'WhatsApp: '+f.phone.trim(),
-    f.kind==='cup'?'Tengo cuponera.':'Sesión individual ('+money(svcOf(S.svc).price)+'): voy a transferir la seña del 50% ('+money(Math.round(svcOf(S.svc).price/2))+') a la cuenta Midinero Nº 1346663, a nombre de María Mercedes Souto, y te mando el comprobante.',
+    f.kind==='cup'?'Tengo cuponera.':f.kind==='buy'?'Quiero comprar una cuponera: '+((PACKS.find(x=>x.id===packSel())||{label:''}).label)+' ('+money((PACKS.find(x=>x.id===packSel())||{price:0}).price)+'). Pasame los datos para pagarla, por favor.':'Sesión individual ('+money(svcOf(S.svc).price)+'): voy a transferir la seña del 50% ('+money(Math.round(svcOf(S.svc).price/2))+') a la cuenta Midinero Nº 1346663, a nombre de María Mercedes Souto, y te mando el comprobante.',
     f.first==='si'?'Es mi primera vez en Hábita.':f.first==='no'?'Ya vine antes.':'',
     f.first==='si'&&f.health.trim()?'Salud: '+f.health.trim():'',
     S.svc==='emb'&&f.weeks.trim()?'Semanas de embarazo: '+f.weeks.trim():'',
@@ -248,20 +248,22 @@ function reqMsg(){
     'Quedo atenta a tu confirmación.'].filter(Boolean).join('\n');
 }
 function ctaState(){const f=S.form;const ok=f.name.trim().split(/\s+/).length>=2&&f.phone.replace(/\D/g,'').length>=8&&S.svc&&S.day&&S.time;return{ok:!!ok,href:ok?wa(WA,reqMsg()):'#'}}
+const packsFor=()=>PACKS.filter(x=>!x.only||x.only===S.svc);
+const packSel=()=>{const l=packsFor();return l.some(x=>x.id===S.form.pack)?S.form.pack:(l[0]||{id:''}).id};
 function stepDatos(){
   const f=S.form,locked=!S.time;
   if(S.sent&&!locked){
     return '<section class="step" id="s3" data-done="1"><div class="sh"><span class="num">3</span><h2>Enviá tu pedido</h2></div>'+
     '<div class="sum"><b>'+esc(svcName(S.svc))+'</b><span>'+esc(fmtDay(S.day))+' a las '+S.time+' · '+durTxt(curDur())+'</span></div>'+
-    '<p class="note">Enviá el mensaje que se armó en WhatsApp. Tu turno queda reservado cuando yo te lo confirme por ahí'+(f.kind==='suelta'?' y se acredite la seña':'')+'. Si ese horario no está disponible, te propongo otro.</p>'+
+    '<p class="note">Enviá el mensaje que se armó en WhatsApp. Tu turno queda reservado cuando yo te lo confirme por ahí'+(f.kind==='suelta'?' y se acredite la seña':f.kind==='buy'?' y se acredite el pago de la cuponera':'')+'. Si ese horario no está disponible, te propongo otro.</p>'+
     '<a class="btn" href="'+esc(ctaState().href)+'" target="_blank" rel="noopener">Abrir WhatsApp de nuevo</a>'+
     '<button class="btn plain" type="button" data-a="reset">Hacer otro pedido</button></section>';
   }
   const c=ctaState();
   return '<section class="step" id="s3" data-locked="'+(locked?1:0)+'"><div class="sh"><span class="num">3</span><h2>Tus datos</h2></div>'+
   (S.time?'<div class="sum"><b>'+esc(svcName(S.svc))+'</b><span>'+esc(fmtDay(S.day))+' a las '+S.time+' · '+durTxt(curDur())+'</span></div>':'')+
-  '<div class="seg"><button class="opt" type="button" data-a="kind" data-v="suelta" aria-pressed="'+(f.kind==='suelta')+'">Sesión individual</button><button class="opt" type="button" data-a="kind" data-v="cup" aria-pressed="'+(f.kind==='cup')+'">Tengo cuponera</button></div>'+
-  '<p class="note">'+(f.kind==='suelta'?'Para confirmar el turno se abona una seña del 50% ('+money(Math.round(svcOf(S.svc).price/2))+'). Los datos para transferirla van en el mensaje que se arma al pedir el turno.':'No hace falta seña. Te aviso qué sesión de tu cuponera es.')+'</p>'+
+  '<div class="seg three"><button class="opt" type="button" data-a="kind" data-v="suelta" aria-pressed="'+(f.kind==='suelta')+'">Sesión individual</button><button class="opt" type="button" data-a="kind" data-v="cup" aria-pressed="'+(f.kind==='cup')+'">Tengo cuponera</button><button class="opt" type="button" data-a="kind" data-v="buy" aria-pressed="'+(f.kind==='buy')+'">No tengo, quiero comprar una cuponera</button></div>'+(f.kind==='buy'?'<label class="field">¿Cuál cuponera?<select id="f-pack" data-g="f" data-k="pack">'+packsFor().map(x=>'<option value="'+x.id+'"'+(packSel()===x.id?' selected':'')+'>'+esc(x.label)+' · '+money(x.price)+'</option>').join('')+'</select></label>':'')+
+  '<p class="note">'+(f.kind==='suelta'?'Para confirmar el turno se abona una seña del 50% ('+money(Math.round(svcOf(S.svc).price/2))+'). Los datos para transferirla van en el mensaje que se arma al pedir el turno.':f.kind==='buy'?'Tu primera sesión queda agendada con esta cuponera. Después de pedirlo te paso los datos para pagarla.':'No hace falta seña. Te aviso qué sesión de tu cuponera es.')+'</p>'+
   '<label class="field">Nombre y apellido<input id="f-name" data-g="f" data-k="name" autocomplete="name" value="'+esc(f.name)+'"></label>'+
   '<label class="field">WhatsApp<input id="f-phone" data-g="f" data-k="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09X XXX XXX" value="'+esc(f.phone)+'"></label>'+
   '<div class="field">¿Es tu primera vez en Hábita?<div class="seg"><button class="opt" type="button" data-a="first" data-v="si" aria-pressed="'+(f.first==='si')+'">Sí</button><button class="opt" type="button" data-a="first" data-v="no" aria-pressed="'+(f.first==='no')+'">Ya vine antes</button></div></div>'+
